@@ -1,0 +1,397 @@
+@part Modéliser | Donner une forme.
+# decouvrir | Prendre Blender en main | Trois touches et une souris
+lead: Au premier lancement, il y a deux cents boutons. Tu en utiliseras dix. Les autres peuvent attendre.
+but: Se déplacer dans la vue, bouger un objet, comprendre un maillage.
+prep: Blender installé, une souris à trois boutons.
+@sim hero
+Une boule n'existe pas en 3D : il n'y a que des facettes. Descends à 8 côtés, puis coche « Ombrage lisse ». La lumière devient ronde, **mais le contour reste anguleux**. C'est l'astuce de tous les jeux.
+## Regarder
+@table Geste | Effet
+Molette enfoncée | Tourner autour
+Maj + molette enfoncée | Glisser
+Molette | S'approcher
+Pavé 1, 3, 7 | Face, côté, dessus
+Pavé 0 | Vue de la caméra
+Pavé `.` | Centrer sur la sélection. **À retenir en premier**
+@end
+Sans pavé numérique : clique sur les axes, en haut à droite.
+## Agir
+@table Touche | Effet | Ensuite
+`G` | Déplacer | `X`, `Y` ou `Z` pour un seul axe
+`R` | Tourner | `R` `Z` `90` : 90° autour de Z
+`S` | Agrandir | `S` `2` : deux fois plus grand
+`Maj+A` | Ajouter | Mesh, Light, Camera
+`Tab` | Entrer dans la forme | Et en sortir
+`Ctrl+Z` | Annuler | Autant de fois qu'il faut
+@end
+Tape le nombre au clavier pendant l'action : `G` `X` `0.5` déplace de 50 cm exactement.
+## Deux modes
+**Objet** : on manipule la pièce entière. **Édition** : on touche à ses sommets, ses arêtes, ses faces, avec les touches `1`, `2`, `3`.
+> Neuf problèmes de débutant sur dix viennent de là : tu crois être dans un mode, tu es dans l'autre. Regarde en haut à gauche de la vue.
+? Tu as perdu ton objet dans la vue. Que faire ? | Le choisir dans la liste, en haut à droite, puis la touche `.` du pavé.
+? Pourquoi le contour reste-t-il anguleux avec l'ombrage lisse ? | La forme n'a pas changé : seule la lumière est calculée comme si elle était ronde.
+# objets | Objets et parents | Un robot est un arbre
+lead: Tu tournes l'épaule, et la main suit. Tu tournes la main, et l'épaule ne bouge pas. Toute la robotique est dans cette phrase.
+but: Construire une hiérarchie et éviter le piège de l'échelle.
+prep: Prendre Blender en main.
+@flow Corps::le parent | Roues, capteur::ses enfants | Position d'un enfant::donnée par rapport au parent
+Sélectionne l'enfant, puis le parent avec `Maj`, puis `Ctrl+P`. L'ordre compte.
+@code 01_objets.py
+@img robot.jpg | Six objets, un seul parent.
+La roue garde ses coordonnées dans le repère du corps. Quand le corps bouge, sa position **dans le monde** change toute seule. C'est exactement `parent` et `child` d'un fichier URDF.
+## Le piège de l'échelle
+Tu étires un cube quatre fois, puis tu arrondis ses arêtes. L'arrondi est étiré lui aussi : 0,4 au lieu de 0,1. **`Ctrl+A`, puis Scale** : la forme garde sa taille, et l'échelle redevient 1.
+> Prends l'habitude : `Ctrl+A` après chaque changement d'échelle. Arrondis, textures, physique et export en dépendent.
+## Le point d'origine
+Le petit point orange est l'endroit autour duquel la pièce tourne. Pour une roue, son axe. Pour un avant-bras, **le coude**. Clic droit, Set Origin.
+? Un bras tourne autour de son milieu. Que corriger ? | Son origine doit être sur l'articulation.
+? Quelle unité ? | Le mètre. Un robot de 1 m fait 1. Une pièce de CAO en millimètres arrive 1000 fois trop grande.
+# modifier | Modéliser sans détruire | Extruder, puis empiler
+lead: Le client veut huit trous au lieu de six. Tu peux tout refaire. Ou changer un chiffre.
+but: Modéliser avec quelques outils et une pile de modificateurs.
+prep: Objets et parents.
+## Les outils du mode Édition
+@table Touche | Outil | Pour
+`E` | Extruder | Sortir une paroi d'une face
+`I` | Insérer | Une face plus petite dans une face
+`Ctrl+R` | Couper en boucle | Ajouter une ligne tout autour
+`Ctrl+B` | Biseauter | Arrondir des arêtes
+`K` | Couteau | Couper à la main
+`F` | Remplir | Créer une face
+@end
+Presque toutes les pièces mécaniques se font avec `E`, `I` et `Ctrl+B`.
+## Les modificateurs
+Ils changent ce qu'on **voit**, pas ce qu'on a dessiné. On peut les régler, les couper, les réordonner.
+@table Modificateur | Fait
+Mirror | L'autre moitié, toute seule
+Array | Répète, en ligne ou en rond
+Boolean | Perce, soude
+Bevel | Arrondit les arêtes vives
+Subdivision | Lisse en divisant chaque face en quatre
+Solidify | Donne de l'épaisseur
+@end
+@code 02_modifier.py
+@img jante.jpg | La même forme de 66 faces, du début à la fin.
+Regarde les deux colonnes. On n'a jamais dessiné que 66 faces. Les trous sont un **réglage** : `count = 6`.
+> Rien n'est jamais parfaitement tranchant dans la réalité. **Un petit biseau partout** accroche la lumière et rend l'image crédible. C'est le meilleur rapport effort-résultat de tout ce cours.
+? L'ordre des modificateurs compte-t-il ? | Oui. Arrondir puis percer laisse des trous à bord vif. Percer puis arrondir les adoucit.
+? Subdivision de niveau 3 sur un cube de 6 faces. Combien de faces ? | $6 \times 4^3 = 384$.
+# propre | Un maillage propre | Des quadrilatères et des normales
+lead: Une tache noire sur ton modèle. Une face qui disparaît dans le casque. Le coupable est presque toujours une flèche qui pointe du mauvais côté.
+but: Reconnaître et réparer un maillage abîmé.
+prep: Modéliser sans détruire.
+## Les normales
+Chaque face a un dehors. Une flèche, la **normale**, l'indique. Dans Blender, les deux côtés s'affichent. Dans un jeu ou un casque, **une face vue de dos est invisible**.
+Affiche-les avec Overlays, Face Orientation : bleu dehors, rouge dedans. Répare avec `Maj+N` en mode Édition.
+## Les ennuis courants
+@table Symptôme | Cause | Remède
+Tache sombre | Faces doubles, sommets superposés | `M`, By Distance
+Trou dans le casque | Normale retournée | `Maj+N`
+Pli étrange après lissage | Face à cinq côtés ou plus sur une courbe | Refaire en quadrilatères
+Deux surfaces qui clignotent | Exactement au même endroit | En écarter une d'un millimètre
+Biseau qui s'arrête | Une arête relie déjà trois biseaux | Réduire sa largeur
+@end
+## Pourquoi des quadrilatères ?
+Ils se coupent en boucles, se lissent bien et se plient bien. Sur une surface **plate** qui ne bouge pas, un polygone quelconque ne gêne personne.
+> Une pièce venue d'une CAO arrive en milliers de triangles désordonnés. Ne la nettoie pas à la main : réduis-la, ou modèle une version simple par-dessus.
+? À quoi sert « Shade Auto Smooth » ? | À lisser les angles faibles et garder nets les angles forts : un cylindre rond, avec des bouts plats.
+? Ta porte est visible du couloir, invisible de la pièce. Pourquoi ? | Elle n'a qu'une face, vue de dos. Donne-lui une épaisseur.
+@part Donner vie | Matière, lumière et cadre.
+# matieres | Les matières | Rugueux ou lisse, métal ou pas
+lead: Six boules identiques. Du caoutchouc, du plastique, du cuivre, du verre. Il n'a fallu changer que trois nombres.
+but: Régler une matière réaliste et l'user un peu.
+prep: Modéliser sans détruire.
+@sim matiere
+@code 03_matieres.py
+@img matieres.jpg | Même éclairage, même forme.
+@table Réglage | Question | Valeurs
+Base Color | De quelle couleur ? | Jamais noir pur ni blanc pur : de 0,02 à 0,8
+Metallic | Est-ce du métal nu ? | 0 **ou** 1, jamais entre les deux
+Roughness | Les reflets sont-ils nets ? | 0,05 poli, 0,4 peinture, 0,9 béton
+Transmission | La lumière traverse-t-elle ? | 1 pour le verre
+Coat | Y a-t-il un vernis ? | 1 pour une carrosserie
+@end
+Un métal peint n'est **pas** métallique : on voit la peinture. Règle Metallic à 0.
+## L'usure
+@img usure.jpg | À droite, un bruit choisit où la peinture est partie.
+Dans l'onglet Shading, un **nœud** de bruit pilote la couleur et le métal. Là où la peinture manque, l'acier brille. Le vrai s'use d'abord sur les arêtes et sous les mains.
+> Une matière n'existe que par ce qu'elle reflète. Du chrome dans un monde vide est gris et triste. Donne-lui quelque chose à refléter.
+? Métal nu, rugosité 0,1, et tout est noir. Pourquoi ? | Il reflète un monde noir. Ajoute une image d'environnement (HDRI) ou de grandes lampes.
+? Pourquoi ne pas mettre un noir à 0 ? | Rien dans la nature n'absorbe tout. La forme disparaît, on ne voit plus qu'un trou.
+# lumiere | La lumière | La moitié de l'image
+lead: Le même robot, quatre fois. Triste, propre, plat, dramatique. On n'a pas touché au robot.
+but: Éclairer une pièce avec trois lampes.
+prep: Les matières.
+@code 04_lumiere.py
+@img lumieres.jpg | Une seule chose change d'une image à l'autre.
+## Les trois points
+@flow Principale::sur le côté, un peu haute, la plus forte | Remplissage::en face, grande et faible, vide les ombres | Contour::derrière, dessine une ligne claire et détache du fond
+## Trois réglages
+- **La taille** décide de la douceur des ombres. Petite : dure. Grande : douce. La force n'y change rien.
+- **La couleur** : principale un peu chaude, remplissage un peu froid.
+- **La distance** : deux fois plus loin, quatre fois moins de lumière.
+= E = \frac{P}{4\pi d^2}
+> Éclaire toujours depuis le côté. Une lampe à côté de la caméra écrase tout le relief, comme le flash d'un téléphone.
+? Ombres trop dures. Que changer ? | Agrandir la lampe, ou la rapprocher, puis baisser sa force.
+? Lampe de 100 W à 1 m. Quelle puissance pour le même éclairement à 3 m ? | $100 \times 9 = 900$ W.
+# camera | La caméra et le rendu | Cadrer, puis patienter
+lead: Avec un grand angle, ton robot a une main énorme et une tête minuscule. Ce n'est pas un défaut du modèle : tu es trop près.
+but: Choisir une focale et régler un rendu.
+prep: La lumière.
+@sim focale
+@code 05_camera.py
+@img focales.jpg | Le robot garde la même taille. Le reste du monde, non.
+La **focale** seule recadre. C'est la **distance** qui change la perspective. De 50 à 85 mm, une machine a l'air juste. À 18 mm, elle a l'air d'attaquer.
+## Cycles ou EEVEE ?
+@table   | Cycles | EEVEE
+Méthode | Suit des rayons de lumière | Imite, comme un jeu
+Temps | Secondes à minutes | Une fraction de seconde
+Verre, ombres douces | Justes | Approchés
+Pour | L'image finale | Travailler, animer
+@end
+Le bruit de Cycles baisse avec la **racine** du nombre d'échantillons : quatre fois plus de calcul, deux fois moins de grain. Un débruiteur finit mieux le travail : 64 à 128 échantillons suffisent souvent.
+## Cadrer
+- Le sujet sur un tiers, pas au milieu.
+- De l'espace **devant** la pince, dans le sens du geste.
+- Un premier plan flou donne de la profondeur : Depth of Field, f/4.
+? 64 échantillons, trop de grain. Combien pour en avoir moitié moins ? | 256.
+? `F12` donne une image noire. Trois causes ? | Pas de lampe ; caméra à l'intérieur d'un objet ; objets cachés au rendu, l'icône d'appareil photo dans la liste.
+@part Animer et automatiser | Le temps, les os et le code.
+# animation | L'animation | Tout est dans la courbe
+lead: Deux poses. Entre les deux, Blender invente. Selon la courbe, ton robot est une machine, un être vivant ou une balle en caoutchouc.
+but: Poser des clés et régler les courbes.
+prep: Objets et parents.
+@sim courbe
+`I` pose une **clé** : « à cette image, la valeur est celle-ci ». L'éditeur Graph montre la courbe entre les clés.
+@code 06_animation.py
+@img poses.jpg | Quatre poses clés, tout le reste est calculé.
+La ligne droite demande 24 m/s² à l'instant du départ : aucun moteur ne le fait, et l'œil le sent. La courbe douce en demande quatre fois moins. **Ce sont les mêmes courbes que dans la commande d'un vrai robot.**
+## Interpoler des angles
+Entre les poses 2 et 3, on a interpolé les **articulations**. La pince décrit une courbe, pas une droite. Un robot fait pareil : on parle de mouvement articulaire. Pour une ligne droite, il faut calculer le modèle inverse à **chaque image** : c'est le projet 2.
+@table Style | Courbe | Pour
+Machine | Vitesse constante, départs doux | Convoyeur, axe
+Vivant | Anticipation, dépassement, retour | Personnage
+Chute | Accélère, rebondit | Un objet lâché
+@end
+? 24 images par seconde, un geste de 1,5 s. Combien d'images ? | 36.
+? Un convoyeur accélère et ralentit sans arrêt. Pourquoi ? | Ses clés sont en Bézier. Passe-les en Linear, avec le modificateur Cycles pour répéter.
+# squelette | Le squelette | Tirer la main, le bras suit
+lead: Poser quatre angles à la main pour que la pince touche la caisse ? Personne ne fait cela. On tire la main, et le calcul s'occupe du reste.
+but: Poser des os et régler la cinématique inverse.
+prep: L'animation.
+@sim squelette
+@table Méthode | On règle | Pour
+Directe (FK) | Chaque angle | Un salut, un balancement
+**Inverse (IK)** | La position de la main | Saisir, s'appuyer
+@end
+@flow Armature::les os, dans l'ordre | Lien::Ctrl+P, With Automatic Weights | Cible::un objet vide | Contrainte::IK sur le dernier os, longueur de chaîne 2
+Pour un robot, n'utilise pas les poids automatiques : ils **plient** le métal. Attache chaque pièce rigide à son os avec `Ctrl+P`, Bone.
+@code 07_squelette.py
+Hors de portée, le bras se tend au maximum vers la cible. Et note le détail de la construction : un coude **à peine plié**. Parfaitement droit, il ne saurait pas de quel côté plier.
+> L'IK de Blender ne connaît pas les limites de ton moteur. Ajoute-les : Bone, Inverse Kinematics, Limit X. Sinon ta belle animation sera irréalisable.
+? Le coude plie à l'envers. Remède ? | Une cible de pôle (Pole Target) placée du côté où il doit aller.
+? Combien d'os dans la chaîne pour bouger l'avant-bras et le bras, mais pas l'épaule ? | 2.
+# python | Piloter Blender en Python | Le robot qui modélise
+lead: Cent caisses à placer, vingt variantes à rendre, une trajectoire à importer. À la souris, une journée. En Python, un café.
+but: Lire et écrire un petit script Blender.
+prep: Les bases de Python.
+Onglet **Scripting**, New, puis Run. Chaque bouton de Blender affiche son code au survol : active Python Tooltips dans les préférences.
+@table Écriture | Donne
+`bpy.data.objects["Bras"]` | Un objet par son nom
+`bpy.context.active_object` | Celui qui est sélectionné
+`o.location.z = 0.5` | Le déplacer
+`o.keyframe_insert("location", frame=10)` | Poser une clé
+`bpy.ops.mesh.primitive_cube_add()` | Cliquer à ta place
+`o.matrix_world` | Sa vraie position, parents compris
+@end
+@snippet Une trajectoire de robot, lue dans un fichier CSV, en Python
+import bpy, csv, math
+axes = [bpy.data.objects[n] for n in ("J1 base", "J2 épaule", "J3 coude", "J4 poignet")]
+with open(bpy.path.abspath("//trajectoire.csv")) as f:              # // : le dossier du fichier Blender
+    for ligne in csv.DictReader(f):
+        image = 1 + float(ligne["t"]) * bpy.context.scene.render.fps
+        axes[0].rotation_euler.z = math.radians(float(ligne["q1"]))
+        for a, k in zip(axes[1:], ("q2", "q3", "q4")): a.rotation_euler.y = math.radians(float(ligne[k]))
+        for a in axes: a.keyframe_insert("rotation_euler", frame=image)
+@end
+## La boîte à outils du cours
+@code atelier.py
+> Préfère `bpy.data` à `bpy.ops` quand c'est possible. Le second imite la souris : il dépend de la sélection, du mode, de la fenêtre. Et après un déplacement, appelle `bpy.context.view_layer.update()` avant de lire `matrix_world`, sinon tu lis l'**ancienne** position.
+Blender évolue. Entre la version 4 et la 5, l'accès aux courbes d'animation a changé : le programme de la leçon précédente gère les deux. Lis les notes de version avant une mise à jour importante.
+? Ton script marche une fois, puis plante. Pourquoi ? | L'objet existe déjà et Blender a créé « Bras.001 ». Garde l'objet dans une variable au lieu de le rechercher par son nom.
+? Comment rendre 20 couleurs différentes la nuit ? | Une boucle qui change la couleur, change `render.filepath` et appelle `render`. Lance-la sans fenêtre : `blender -b scene.blend -P script.py`.
+@part Vers la VR | Alléger, exporter, entrer.
+# alleger | Alléger une scène | Pour tenir 90 images par seconde
+lead: Ta scène est magnifique et fait 12 millions de triangles. Le casque affiche trois images par seconde, et ton invité a la nausée.
+but: Mesurer le poids d'une scène et le réduire sans que cela se voie.
+prep: Un maillage propre.
+@code 08_alleger.py
+24 576 triangles, ou 384 avec un ombrage lisse. À trois mètres, dans un casque, **personne ne voit la différence**.
+Et surtout : 200 pneus qui partagent leur forme pèsent 21 ko. Dupliqués bêtement, 1548 ko.
+@table Raccourci | Copie | La forme est
+`Maj+D` | Indépendante | En double
+`Alt+D` | Liée | **Partagée** : modifier l'une modifie toutes
+@end
+## Un budget de départ
+@table Cible | Triangles visibles | Appels de dessin
+Casque autonome | 100 000 à 500 000 | Une centaine
+Ordinateur et casque | Quelques millions | Un millier
+Page web sur téléphone | 50 000 à 200 000 | Moins de cent
+@end
+Ce sont des ordres de grandeur : **mesure sur l'appareil visé**. Un « appel de dessin » par objet et par matière : cent petits objets coûtent plus qu'un gros. Joins (`Ctrl+J`) ceux qui partagent leur matière et ne bougent pas.
+## Garder les détails sans la géométrie
+Une vis, une rayure, un joint : une image de **normales** suffit. On les cuit (Bake) depuis le modèle détaillé vers le modèle simple. Pareil pour les ombres fixes : cuites une fois, gratuites ensuite.
+? Une grille d'aération de 400 trous. Comment faire ? | Un plan avec une image transparente, ou une image de normales. Pas 400 trous.
+? 60 armoires identiques, 5000 triangles chacune. Quelles économies ? | `Alt+D` divise la mémoire par 60. Le nombre de triangles à dessiner, lui, reste le même : il faut aussi une version simple pour celles qui sont loin.
+# exporter | Exporter | glTF, le JPEG de la 3D
+lead: Dans Blender, c'est parfait. Dans le casque, c'est couché, rose et mille fois trop grand. Trois erreurs, trois cases à cocher.
+but: Exporter proprement vers le web, un moteur de jeu ou un simulateur.
+prep: Alléger une scène.
+@table Format | Pour | Emporte
+**glTF / GLB** | Web, casques, Unity, Godot | Formes, matières, animation, os
+FBX | Unity, Unreal | Pareil, matières moins fidèles
+STL | Impression 3D, collision | La forme seule
+OBJ | Échanger un modèle simple | Forme et couleurs
+USD | Grandes chaînes de production | Tout
+@end
+## La liste d'avant
+- `Ctrl+A` : échelle et rotation appliquées.
+- Normales vers le dehors.
+- **Apply Modifiers** coché.
+- Des noms clairs : le code cherchera « Pince », pas « Cube.014 ».
+- Seulement la matière **Principled** : les nœuds de bruit ne voyagent pas. Il faut les cuire en image.
+- Unités en mètres, un objet de référence de taille connue.
+Blender a $z$ vers le haut, glTF a $y$ vers le haut. L'export convertit : laisse **+Y Up** coché.
+## Vers la robotique
+Pour ROS 2, exporte chaque segment séparément, en DAE ou GLB, **avec l'origine sur l'articulation**. Le fichier URDF les assemble. Pour la collision, une forme simplifiée en STL : le simulateur en sera dix fois plus rapide.
+? Tout est rose dans Unity. Pourquoi ? | La matière n'a pas été trouvée. L'aspect n'a pas suivi : réassigne-la, ou exporte en GLB avec ses images.
+? L'animation manque dans le fichier. À vérifier ? | Que l'action est liée à l'objet, et que l'export d'animation est coché avec l'étendue des images.
+# visiter | Entrer dans la scène | Échelle, confort et déplacement
+lead: Ce que tu as regardé pendant dix heures sur un écran, tu le vois enfin en vrai. La table t'arrive au menton. Voilà pourquoi on visite avant de construire.
+but: Préparer une scène pour la VR et vérifier son échelle.
+prep: Exporter.
+## Deux chemins
+@table Chemin | Pour | Comment
+Dans Blender | Vérifier vite, seul | Extension **VR Scene Inspection**, casque relié par OpenXR
+Dans le navigateur | Partager un lien | GLB et WebXR, projet 3
+@end
+## Ce qui change en VR
+- **Une seule échelle : la vraie.** Une table fait 75 cm, une porte 2,04 m, les yeux sont à 1,60 m.
+- Le visiteur regardera **dessous et derrière**. Ferme les volumes.
+- Pas de flou de profondeur, pas de caméra animée : c'est la tête qui décide.
+- La lumière : cuite, ou une seule lampe à ombres.
+- Le texte : gros, à 1 à 3 m, face au visiteur.
+## Se déplacer
+Vise le sol, appuie, tu y es. On ne traverse pas la pièce en glissant : l'œil verrait un mouvement que le corps ne sent pas, et la nausée vient vite.
+> **Les questions à poser pendant la visite** : l'opérateur atteint-il l'arrêt d'urgence ? Voit-il la pince ? Peut-il ouvrir l'armoire en grand ? Où passe-t-il si le robot est arrêté bras tendu ? Une heure de visite coûte moins cher qu'une cellule à refaire.
+? Le visiteur se sent minuscule. Deux causes ? | La scène est trop grande, ou l'origine n'est pas au sol.
+? Pourquoi ne pas poser un écran d'accueil à 30 cm des yeux ? | L'œil fait la mise au point à environ 2 m : à 30 cm, il fatigue.
+@part Projets | Une cellule robotique, de l'image à la visite.
+# projet-cellule | Projet 1 : la cellule | Une image pour un dossier
+lead: Un robot, un convoyeur, une table, une armoire, des protections. Assez pour convaincre un jury ou un client.
+but: Assembler une scène complète et en tirer une image propre.
+prep: Toute la partie « Donner vie ».
+@img cellule.jpg | Rendu avec Cycles, 96 échantillons, par le programme ci-dessous.
+## 1. Le robot
+@code bras.py
+Chaque axe est un objet **vide**, placé sur l'articulation, enfant du précédent. Les formes sont accrochées dessus. Pour bouger le robot, on ne touche qu'aux vides. La fonction `inverse` calcule les quatre angles pour amener la pince au point voulu, outil vers le bas.
+## 2. Le décor
+@code cellule.py
+## 3. L'image
+@code projet1_cellule.py
+47 objets, 6 180 triangles : l'image doit sa qualité à la lumière et aux petits biseaux, pas aux détails.
+## À la souris
+Fais la même chose sans code, dans cet ordre : volumes gris d'abord, à la bonne taille ; caméra ; lumière ; matières ; biseaux ; détails. **Ne mets pas un seul boulon avant d'avoir une bonne image en gris.**
+## Aller plus loin
+- Ajoute une personne simplifiée de 1,75 m : l'échelle devient évidente.
+- Rends la même scène depuis trois points de vue.
+- Remplace le robot par celui de ta formation, depuis ses fichiers URDF.
+? Pourquoi des bandes jaunes de 2 mm d'épaisseur et pas posées à plat ? | Deux surfaces au même endroit clignotent. Deux millimètres suffisent à l'éviter.
+# projet-prise | Projet 2 : prendre et poser | Une animation calculée
+lead: Le robot descend, serre, soulève, tourne, pose. Six secondes, et chaque image est le résultat d'un calcul de robotique.
+but: Animer une trajectoire réaliste et vérifier qu'un vrai moteur pourrait la suivre.
+prep: Projet 1 ; l'animation.
+@img prise.webp | L'animation complète, rendue par le programme.
+@flow Approcher::au-dessus | Descendre::droit | Serrer::0,3 s | Lever | Tourner::en arc | Poser | Ouvrir | Remonter
+@code projet2_prise.py
+## Trois choix à comprendre
+- Les descentes sont des **droites** : la pince ne doit pas racler. On calcule le modèle inverse à chaque image.
+- Le transfert se fait en **arc** autour de la base. La ligne droite traverserait le robot.
+- La caisse n'est pas l'enfant de la pince. On lui donne la position de la pince **pendant qu'elle est tenue**. Plus simple, et cela s'exporte sans surprise.
+## Est-ce faisable ?
+L'axe de base atteint **189°/s**. Un robot collaboratif courant s'arrête autour de 180 à 200°/s : on est à la limite. Pour rester à l'aise, allonge le transfert de 1,3 à 1,8 s. **Une animation qui ignore les moteurs est un dessin animé.**
+## Aller plus loin
+- Fais avancer le convoyeur, puis répète pour quatre caisses rangées en carré.
+- Exporte les angles en CSV et rejoue-les dans Gazebo.
+- Ajoute un voyant qui passe du vert à l'orange quand le robot bouge.
+? La caisse saute d'un centimètre à la prise. Pourquoi ? | Sa position au repos et celle de la pince ne coïncident pas à l'image de la prise.
+# projet-visite | Projet 3 : la visite en VR | Un lien, un casque
+lead: La même cellule, dans une page web. On tourne autour sur un téléphone. Avec un casque, on se tient devant, et le robot travaille.
+but: Exporter une scène animée et la rendre visitable.
+prep: Projets 1 et 2 ; exporter.
+**Essaie-la tout de suite** : [visiter la cellule](visite_vr.html).
+## 1. L'export
+@code projet3_export.py
+236 ko pour toute la cellule et son animation. Le vitrage et les biseaux du décor ont été retirés pour la version légère : `decor(True)`.
+## 2. La page
+@code visite_vr.html
+- `RoomEnvironment` donne au métal quelque chose à refléter.
+- Le premier objet touché par le rayon doit être le sol : on ne se téléporte pas à travers une armoire.
+- On déplace le **repère**, jamais la tête.
+## Ce qui a été essayé
+À l'écran et avec un **casque émulé** : chargement, animation, entrée en VR et téléportation. Rien n'a été essayé dans un vrai casque. Un navigateur exige une adresse HTTPS : GitHub Pages convient, un double clic sur le fichier ne suffit pas.
+@snippet Essayer chez toi, au terminal
+python3 -m http.server 8000        # dans le dossier des fichiers, puis ouvre http://localhost:8000/visite_vr.html
+@end
+## Aller plus loin
+- Remplace `cellule.glb` par **ta** scène : la page n'a pas à changer, si un objet s'appelle « Sol » et un autre « Pince ».
+- Mets l'animation en pause en touchant l'arrêt d'urgence.
+- Affiche la portée du robot par une demi-sphère transparente.
+? Pourquoi 39 appels de dessin ici, et 80 en VR ? | Chaque œil redessine tout, plus les deux rayons et la cible.
+@part Bilan | Vérifier et retenir.
+# examen | Examen corrigé | Dix questions
+lead: Réponds sur papier, puis ouvre la correction.
+but: Vérifier que tout tient.
+prep: Toute la formation.
+? 1. Quelles touches pour tourner de 45° autour de l'axe X ? | `R` `X` `45` `Entrée`.
+? 2. Un biseau est plus large d'un côté que de l'autre. Cause ? | L'échelle n'est pas appliquée : `Ctrl+A`, Scale.
+? 3. Un plan de 4 faces, Subdivision niveau 2. Combien de faces ? | $4 \times 4^2 = 64$.
+? 4. Une surface est visible dans Blender et invisible dans le casque. Pourquoi ? | Sa normale est à l'envers : `Maj+N`.
+? 5. Réglages d'un acier peint en bleu, satiné ? | Couleur bleue, Metallic **0**, Roughness vers 0,4.
+? 6. Lampe de 50 W à 2 m. Puissance équivalente à 1 m ? | $50/4 = 12{,}5$ W.
+? 7. Grain trop fort à 100 échantillons. Combien pour trois fois moins ? | $100 \times 3^2 = 900$. Ou un débruiteur.
+? 8. La pince doit suivre une ligne droite. Pourquoi deux poses clés ne suffisent-elles pas ? | Blender interpole les angles : la pince décrit un arc. Il faut calculer le modèle inverse à chaque image.
+? 9. 500 boulons identiques. Quel raccourci pour les copier, et pourquoi ? | `Alt+D` : la forme est stockée une seule fois.
+? 10. Dans le casque, la table arrive au front du visiteur. Première vérification ? | L'échelle et les unités : une table fait 0,75 m. Puis la hauteur de l'origine.
+> 8 bonnes réponses ou plus : lance ta propre scène. Entre 5 et 7 : refais le projet 1 à la souris. Moins de 5 : reprends les quatre premières leçons, Blender ouvert.
+# memo | Mémo | Raccourcis et vocabulaire
+lead: À garder à côté du clavier.
+but: Retrouver vite.
+prep: Rien.
+@table Touche | Effet
+`G` `R` `S` | Déplacer, tourner, agrandir
+`Tab` | Mode Objet ou Édition
+`1` `2` `3` | Sommets, arêtes, faces
+`E` `I` `Ctrl+R` `Ctrl+B` | Extruder, insérer, couper, biseauter
+`Maj+A` `X` | Ajouter, supprimer
+`Maj+D` `Alt+D` | Copier, copier en partageant
+`Ctrl+P` | Donner un parent
+`Ctrl+A` | Appliquer l'échelle
+`Maj+N` | Normales vers le dehors
+`H` `Alt+H` | Cacher, tout montrer
+`Z` | Changer d'affichage
+`I` | Poser une clé (mode Objet)
+`F12` | Rendre l'image
+@end
+@table Français | Anglais
+Maillage | Mesh
+Sommet, arête, face | Vertex, edge, face
+Modificateur | Modifier
+Rugosité | Roughness
+Ombrage lisse | Shade smooth
+Image clé | Keyframe
+Cinématique inverse | Inverse kinematics, IK
+Cuire | Bake
+Appel de dessin | Draw call
+Repère, origine | Origin
+@end

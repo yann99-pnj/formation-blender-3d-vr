@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Visite de la cellule robotique</title>
+<style>
+body{margin:0;font:16px/1.4 system-ui,sans-serif;color:#17212b;background:#cdd5dc;overflow:hidden}
+#info{position:fixed;left:12px;right:12px;top:12px;max-width:400px;background:#fffffff0;padding:12px 14px;border-radius:8px}#info h1{font-size:18px;margin:0 0 4px}#info p{margin:0}
+#boutons{position:fixed;left:0;right:0;bottom:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+button{min-height:46px;padding:0 18px;background:#17212b;color:#fff;border:0;border-radius:8px;font:600 16px system-ui}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+</head><body>
+<div id="info"><h1>Visite de la cellule</h1><p id="etat">Chargement…</p></div><div id="boutons"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const etat = document.getElementById('etat'), scene = new THREE.Scene(); scene.background = new THREE.Color(0xcdd5dc);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 60); camera.position.set(2.7, 1.9, 2.4);
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.NeutralToneMapping; renderer.xr.enabled = true; document.body.appendChild(renderer.domElement);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;      // une pièce virtuelle éclaire la scène : sans reflets, le métal est noir
+const soleil = new THREE.DirectionalLight(0xfff2dd, 1.4); soleil.position.set(2, 4, 3); scene.add(soleil);
+const orbite = new OrbitControls(camera, renderer.domElement); orbite.target.set(0.1, 0.7, -0.1); orbite.update();
+
+// Le fichier sorti de Blender : formes, matières, hiérarchie et animation
+const g = await new GLTFLoader().loadAsync('cellule.glb'); scene.add(g.scene); const lecteur = new THREE.AnimationMixer(g.scene);
+const pistes = g.animations.map(a => lecteur.clipAction(a).play()); const sol = g.scene.getObjectByName('Sol'), bout = g.scene.getObjectByName('Pince'); let marche = true;
+etat.textContent = 'Glisse pour tourner autour. Dans un casque, vise le sol et appuie : tu t\'y retrouves.';
+
+const bouton = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => f(b); document.getElementById('boutons').append(b); };
+bouton('Pause', b => { marche = !marche; b.textContent = marche ? 'Pause' : 'Lecture'; });
+if (await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false)) bouton('Entrer en VR', async () => { try { await renderer.xr.setSession(await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] })); aller(0.9, 2.2); } catch (e) { etat.textContent = 'Impossible : ' + e.message; } });
+
+// Se déplacer par téléportation : on décale le repère, jamais la tête
+let origine = null; renderer.xr.addEventListener('sessionstart', () => { origine = renderer.xr.getReferenceSpace(); });
+function aller(x, z) { const t = renderer.xr.getCamera().getWorldPosition(new THREE.Vector3()), r = renderer.xr.getReferenceSpace(); renderer.xr.setReferenceSpace(r.getOffsetReferenceSpace(new XRRigidTransform({ x: t.x - x, y: 0, z: t.z - z }))); }
+const rayon = new THREE.Raycaster(), cible = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.22, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b5f8c })); cible.visible = false; scene.add(cible);
+const viser = m => { rayon.set(new THREE.Vector3().setFromMatrixPosition(m.matrixWorld), new THREE.Vector3(0, 0, -1).transformDirection(m.matrixWorld)); const h = rayon.intersectObject(g.scene, true)[0]; return h && h.object === sol ? h.point : null; };       // le premier objet touché doit être le sol : on ne traverse pas une armoire
+const mains = [0, 1].map(i => { const m = renderer.xr.getController(i); m.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -4)]), new THREE.LineBasicMaterial({ color: 0x0b5f8c }))); m.addEventListener('selectend', () => { const p = viser(m); if (p) aller(p.x, p.z); }); scene.add(m); return m; });
+
+let avant = 0; const v = new THREE.Vector3();
+renderer.setAnimationLoop(t => {
+  const dt = Math.min((t - avant) / 1000, 0.1); avant = t; if (marche) lecteur.update(dt);
+  cible.visible = false; if (renderer.xr.isPresenting) for (const m of mains) { const p = viser(m); if (p) { cible.position.set(p.x, 0.006, p.z); cible.visible = true; } } else orbite.update();
+  renderer.render(scene, camera);
+  window.essai = { pince: bout.getWorldPosition(v).toArray().map(x => +x.toFixed(2)), tete: renderer.xr.isPresenting ? renderer.xr.getCamera().getWorldPosition(v).toArray().map(x => +x.toFixed(2)) : null, triangles: renderer.info.render.triangles, appels: renderer.info.render.calls };
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script></body></html>
